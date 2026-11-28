@@ -2,8 +2,6 @@
 # CareConnect AI – Smart Hospital Contact Manager
 
 An AI-powered healthcare contact management application developed using Python Flask, PostgreSQL, SQLAlchemy, and Google Gemini AI.
-
-**Assessment:** Gokul Infocare – AI Growth & Automation Associate, Task 1  
 **Developer:** Sobiya M
 
 ## Project Overview
