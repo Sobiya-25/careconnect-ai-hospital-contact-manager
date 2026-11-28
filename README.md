@@ -245,8 +245,3 @@ The project was originally developed for Gokul Infocare Task 1 and subsequently 
 
 GitHub: https://github.com/Sobiya-25
 
-## Assessment
-
-**Gokul Infocare – AI Growth & Automation Associate**
-
-Task 1: AI Skills & Prompt Engineering Assessment
