@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.sql import func
@@ -8,6 +9,10 @@ from werkzeug.security import (
 )
 
 db = SQLAlchemy()
+
+
+def _utcnow():
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 # =====================================================
@@ -131,21 +136,39 @@ class User(UserMixin, db.Model):
         server_default=func.now()
     )
 
-    # Save a secure password hash
+    # =================================================
+    # PASSWORD HASHING
+    # =================================================
+
     def set_password(self, password):
+        if not isinstance(password, str) or not password:
+            raise ValueError("Password must be a non-empty string")
+
         self.password_hash = generate_password_hash(
             password,
             method="scrypt"
         )
 
-    # Verify the entered password
+    # =================================================
+    # PASSWORD VERIFICATION
+    # =================================================
+
     def check_password(self, password):
+        if not isinstance(password, str) or not password:
+            return False
+
+        if not self.password_hash:
+            return False
+
         return check_password_hash(
             self.password_hash,
             password
         )
 
-    # Return public user details, never the password hash
+    # =================================================
+    # PUBLIC USER RESPONSE
+    # =================================================
+
     def to_public_dict(self):
         return {
             "id": self.id,
@@ -160,3 +183,57 @@ class User(UserMixin, db.Model):
                 else None
             )
         }
+
+
+# =====================================================
+# APPOINTMENT MODEL - AI DRAFT -> REVIEW -> SEND
+# =====================================================
+
+class Appointment(db.Model):
+    __tablename__ = "appointments"
+
+    id = db.Column(
+        db.Integer,
+        primary_key=True,
+        autoincrement=True
+    )
+
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True
+    )
+
+    # No foreign key on purpose: the history stays correct
+    # even if the contact is later edited or deleted.
+    doctor_id = db.Column(db.Integer, nullable=False)
+
+    doctor_name = db.Column(db.String(100), nullable=False)
+
+    doctor_email = db.Column(db.String(254), nullable=False)
+
+    requested_at = db.Column(db.DateTime, nullable=False)
+
+    reason = db.Column(db.String(300), nullable=False)
+
+    subject = db.Column(db.String(150), nullable=False)
+
+    body = db.Column(db.Text, nullable=False)
+
+    # sent, confirmed, cancelled, failed
+    status = db.Column(
+        db.String(20),
+        nullable=False,
+        default="sent"
+    )
+
+    error_message = db.Column(db.String(255))
+
+    created_at = db.Column(
+        db.DateTime,
+        nullable=False,
+        default=_utcnow
+    )
+
+    sent_at = db.Column(db.DateTime)

@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Appointments | CareConnect AI</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <link
+        rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    >
+
+    <style>
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #eef5ff, #f5f3ff);
+        }
+
+        .page-card {
+            border: none;
+            border-radius: 16px;
+        }
+    </style>
+</head>
+
+<body>
+
+<!-- Navigation -->
+<nav class="navbar navbar-expand-lg bg-white shadow-sm">
+    <div class="container">
+
+        <a class="navbar-brand fw-bold" href="{{ url_for('dashboard') }}">
+            <i class="bi bi-hospital text-primary"></i> CareConnect AI
+        </a>
+
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('dashboard') }}">Dashboard</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('contacts') }}">Contacts</a>
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('ai_tools') }}">AI Tools</a>
+            <a class="btn btn-sm btn-primary" href="{{ url_for('appointments') }}">Appointments</a>
+
+            <form method="post" action="{{ url_for('logout') }}" class="m-0">
+                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm btn-outline-danger">Logout</button>
+            </form>
+
+        </div>
+
+    </div>
+</nav>
+
+<div class="container py-4">
+
+    <div class="card shadow page-card p-4">
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+
+            <h3 class="fw-bold mb-0">My Appointment Requests</h3>
+
+            <a class="btn btn-primary" href="{{ url_for('new_appointment') }}">
+                <i class="bi bi-plus-lg"></i> New request
+            </a>
+
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }}"
+                     role="alert">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endwith %}
+
+        <div class="table-responsive">
+
+            <table class="table table-hover align-middle mb-0">
+
+                <thead class="table-light">
+                    <tr>
+                        <th>Doctor</th>
+                        <th>Requested time</th>
+                        <th>Reason</th>
+                        <th>Status</th>
+                        <th>Sent at (UTC)</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                {% for a in appointments %}
+                    <tr>
+
+                        <td>
+                            <div class="fw-semibold">{{ a.doctor_name }}</div>
+                            <div class="small text-muted">{{ a.doctor_email }}</div>
+                        </td>
+
+                        <td>{{ a.requested_at.strftime('%d %b %Y, %I:%M %p') }}</td>
+
+                        <td>{{ a.reason }}</td>
+
+                        <td>
+                            {% if a.status == 'sent' %}
+                                <span class="badge text-bg-primary">Sent</span>
+                            {% elif a.status == 'confirmed' %}
+                                <span class="badge text-bg-success">Confirmed</span>
+                            {% elif a.status == 'cancelled' %}
+                                <span class="badge text-bg-secondary">Cancelled</span>
+                            {% else %}
+                                <span class="badge text-bg-danger">Failed</span>
+                            {% endif %}
+                        </td>
+
+                        <td>
+                            {{ a.sent_at.strftime('%d %b %Y, %H:%M') if a.sent_at else '-' }}
+                        </td>
+
+                        <td class="text-end">
+
+                            {% if a.status in ('sent', 'confirmed') %}
+
+                            <form
+                                method="post"
+                                action="{{ url_for('update_appointment_status', appointment_id=a.id) }}"
+                                class="d-inline-flex gap-1"
+                            >
+                                <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+
+                                {% if a.status == 'sent' %}
+                                <button
+                                    type="submit"
+                                    name="status"
+                                    value="confirmed"
+                                    class="btn btn-sm btn-outline-success"
+                                >
+                                    Mark confirmed
+                                </button>
+                                {% endif %}
+
+                                <button
+                                    type="submit"
+                                    name="status"
+                                    value="cancelled"
+                                    class="btn btn-sm btn-outline-danger"
+                                    onclick="return confirm('Cancel this appointment request?');"
+                                >
+                                    Cancel
+                                </button>
+                            </form>
+
+                            {% endif %}
+
+                        </td>
+
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">
+                            No appointment requests yet.
+                        </td>
+                    </tr>
+                {% endfor %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+</div>
+
+</body>
+</html>

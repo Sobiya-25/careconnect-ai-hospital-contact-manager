@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register | CareConnect AI</title>
+
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        rel="stylesheet"
+    >
+
+    <link
+        rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    >
+
+    <style>
+        .google-btn {
+            min-height: 45px;
+            border: 1px solid #ced4da;
+            background: white;
+            color: #333;
+        }
+
+        .google-btn:hover {
+            background: #f8f9fa;
+            border-color: #adb5bd;
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: #888;
+            font-size: 13px;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: "";
+            height: 1px;
+            flex: 1;
+            background: #dee2e6;
+        }
+    </style>
+</head>
+
+<body class="bg-light">
+
+<div class="container d-flex align-items-center justify-content-center py-4"
+     style="min-height:100vh;">
+
+    <div class="card shadow p-4" style="width:450px; max-width:100%;">
+
+        <h3 class="text-center mb-2">CareConnect AI</h3>
+        <p class="text-center text-muted">Create Your Member Account</p>
+
+        <!-- Server messages (Google sign-in errors, etc.) -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ 'danger' if category == 'error' else 'success' }}"
+                     role="alert">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        {% endwith %}
+
+        <div id="errorMessage"
+             class="alert alert-danger d-none"
+             role="alert"></div>
+
+        <div id="successMessage"
+             class="alert alert-success d-none"
+             role="alert"></div>
+
+        <form id="registerForm">
+
+            <div class="mb-3">
+                <label for="full_name" class="form-label">Full Name</label>
+                <input
+                    type="text"
+                    id="full_name"
+                    class="form-control"
+                    placeholder="Enter your full name"
+                    minlength="2"
+                    maxlength="120"
+                    required
+                >
+            </div>
+
+            <div class="mb-3">
+                <label for="username" class="form-label">Username</label>
+                <input
+                    type="text"
+                    id="username"
+                    class="form-control"
+                    placeholder="3–50 letters, numbers or underscores"
+                    pattern="[A-Za-z0-9_]{3,50}"
+                    required
+                >
+            </div>
+
+            <div class="mb-3">
+                <label for="email" class="form-label">Email</label>
+                <input
+                    type="email"
+                    id="email"
+                    class="form-control"
+                    placeholder="Enter your email"
+                    maxlength="254"
+                    required
+                >
+            </div>
+
+            <div class="mb-3">
+                <label for="password" class="form-label">Password</label>
+                <input
+                    type="password"
+                    id="password"
+                    class="form-control"
+                    placeholder="Minimum 12 characters"
+                    minlength="12"
+                    maxlength="128"
+                    autocomplete="new-password"
+                    required
+                >
+            </div>
+
+            <button
+                type="submit"
+                class="btn btn-primary w-100"
+                id="registerButton"
+            >
+                Create Account
+            </button>
+
+        </form>
+
+        {% if google_enabled %}
+
+        <div class="divider my-3">
+            OR
+        </div>
+
+        <a
+            href="{{ url_for('login_google') }}"
+            class="btn google-btn w-100 d-flex align-items-center justify-content-center gap-2"
+        >
+            <i class="bi bi-google"></i>
+            <span>Sign up with Google</span>
+        </a>
+
+        {% endif %}
+
+        <p class="text-center mt-3 mb-0">
+            Already have an account?
+            <a href="/login">Login</a>
+        </p>
+
+        <div class="text-center mt-2">
+            <a href="/">Back to Home</a>
+        </div>
+
+    </div>
+</div>
+
+<script>
+const form = document.getElementById("registerForm");
+const errorBox = document.getElementById("errorMessage");
+const successBox = document.getElementById("successMessage");
+const button = document.getElementById("registerButton");
+
+form.addEventListener("submit", async function(event) {
+    event.preventDefault();
+
+    errorBox.classList.add("d-none");
+    successBox.classList.add("d-none");
+
+    button.disabled = true;
+    button.textContent = "Creating account...";
+
+    try {
+        const full_name = document.getElementById("full_name").value.trim();
+        const username = document.getElementById("username").value.trim();
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+
+        if (!full_name || !username || !email || !password) {
+            throw new Error("Please fill in all fields.");
+        }
+
+        if (password.length < 12) {
+            throw new Error("Password must contain at least 12 characters.");
+        }
+
+        // Step 1: Get CSRF token
+        const csrfResponse = await fetch("/api/auth/csrf", {
+            method: "GET",
+            credentials: "same-origin"
+        });
+
+        const csrfData = await csrfResponse.json();
+
+        if (!csrfResponse.ok || !csrfData.csrf_token) {
+            throw new Error("Unable to initialize registration. Refresh the page.");
+        }
+
+        // Step 2: Send registration request
+        const response = await fetch("/api/auth/register", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                "Content-Type": "application/json",
+                "X-CSRF-Token": csrfData.csrf_token
+            },
+            body: JSON.stringify({
+                full_name: full_name,
+                username: username,
+                email: email,
+                password: password
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Registration failed. Please try again."
+            );
+        }
+
+        successBox.textContent =
+            "Account created successfully. Redirecting to login...";
+
+        successBox.classList.remove("d-none");
+
+        form.reset();
+
+        setTimeout(() => {
+            window.location.href = "/login";
+        }, 1500);
+
+    } catch (error) {
+        errorBox.textContent = error.message;
+        errorBox.classList.remove("d-none");
+
+    } finally {
+        button.disabled = false;
+        button.textContent = "Create Account";
+    }
+});
+</script>
+
+</body>
+</html>
